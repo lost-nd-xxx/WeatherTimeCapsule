@@ -101,6 +101,8 @@ OnGhostUnload
 	'SHIORI3FW.BalloonNameOld'
 	'SHIORI3FW.BalloonName'
 	'SHIORI3FW.BalloonPath'
+	'WeatherRowItems'
+	'WeatherFmtData'
 }
 
 //******************************************************************************

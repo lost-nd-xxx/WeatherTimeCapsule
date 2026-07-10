@@ -148,12 +148,43 @@ AngleToDirection
 //_argv[2] _time(時刻添字。Currentレイアウトの一部項目でのみ使用)
 //_argv[3] 1ならCommon(過去/未来)レイアウト、0ならCurrentレイアウト
 //******************************************************************************
+//******************************************************************************
+//表示項目1件分のテキストを整形する
+//_argv[0] 項目id
+//_argv[1] _time(時刻添字。Currentレイアウトの一部項目でのみ使用)
+//_argv[2] 1ならCommon(過去/未来)レイアウト、0ならCurrentレイアウト
+//※_data配列は引数展開を避けるため、呼び出し前にグローバル変数
+//  WeatherFmtData にセットしておくこと
+//******************************************************************************
+//---- 前にスペースを補完する関数(右寄せ用)
+//_argv[0] テキスト　_argv[1] 文字数（半角換算）
+WeatherMakeRightText
+{
+	_wmrText = _argv[0]
+	_wmrLen = _argv[1] - GETSTRBYTES(_wmrText, 127)
+
+	if _wmrLen <= 0 {
+		_wmrText = SHIORI3FW.MakeShortText(_wmrText, _argv[1])
+	}
+	else {
+		_wmrSpace = '                                                                                    '
+		_wmrText = SUBSTR(_wmrSpace, 0, _wmrLen) + _wmrText
+	}
+
+	_wmrText
+}
+
 WeatherItemFormat
 {
 	_id = _argv[0]
-	_data = _argv[1]
-	_time = _argv[2]
-	_isCommon = _argv[3]
+	_time = _argv[1]
+	_isCommon = _argv[2]
+	_data = WeatherFmtData
+
+	//ラベル部分・値部分をそれぞれ固定幅にし、項目間で表示位置を揃える
+	//最長ラベル「降水確率:」「体感温度:」が半角換算9文字のため9に設定
+	_labelWidth = 9
+	_valWidth = 9
 
 	_t = ''
 	_num = ASEARCH(_id, WeatherItemDefs_Ids)
@@ -179,22 +210,67 @@ WeatherItemFormat
 			_val = _data[_idx]
 		}
 
-		_t = _label + ': '
+		_valText = ''
 		if STRLEN(_val) == 0 {
-			_t += 'NoData'
+			_valText = 'NoData'
 		}
 		elseif _val == 'NoData' || _val == 'null' {
-			_t += 'NoData'
+			_valText = 'NoData'
 		}
 		elseif _id == 'wind_direction' {
-			_t += AngleToDirection(_val)
+			_valText = AngleToDirection(_val)
 		}
 		else {
-			_t += STRFORM(_format, _val) + _unit
+			_valText = STRFORM(_format, _val) + _unit
 		}
+
+		_t = SHIORI3FW.MakeJustText(_label + ':', _labelWidth) + WeatherMakeRightText(_valText, _valWidth)
 	}
 
 	_t
+}
+
+//******************************************************************************
+//表示項目一覧を2列固定幅の中央揃えテキストに整形する
+//_argv[0] _time(時刻添字)
+//_argv[1] 1ならCommon(過去/未来)レイアウト、0ならCurrentレイアウト
+//※表示対象id配列と_data配列は引数展開を避けるため、呼び出し前に
+//  グローバル変数 WeatherRowItems / WeatherFmtData にセットしておくこと
+//******************************************************************************
+WeatherItemsRow
+{
+	_rowTime = _argv[0]
+	_rowIsCommon = _argv[1]
+	_rowItems = WeatherRowItems
+
+	_rowResult = ''
+	_rowLine = ''
+	_rowCol = 0
+	_rowN = ARRAYSIZE(_rowItems)
+	for _rowI=0; _rowI<_rowN; _rowI++ {
+		_rowItemId = _rowItems[_rowI]
+		if _rowItemId == 'precipitation_probability' && _rowIsCommon == 1 && IsInfoTime == 'past' {
+			continue
+		}
+
+		_rowText = WeatherItemFormat(_rowItemId, _rowTime, _rowIsCommon)
+		if _rowCol % 2 == 0 {
+			_rowLine = _rowText
+		}
+		else {
+			//左右カラムの間に区切りの空白を挟む
+			_rowLine += '   ' + _rowText
+			_rowResult += '\f[align,center]' + _rowLine + '\n'
+			_rowLine = ''
+		}
+		_rowCol++
+	}
+	//奇数個で余った最後の1項目
+	if _rowCol % 2 == 1 {
+		_rowResult += '\f[align,center]' + _rowLine + '\n'
+	}
+
+	_rowResult
 }
 
 //******************************************************************************
@@ -281,7 +357,7 @@ OnWeatherView
 		--
 		"\f[default]\_l[0,%(CurrentBalloon_ValidHeight)]\_l[,@-1em]\f[align,right]"
 		--
-		'\__q[script:"\![open,browser,https://open-meteo.com/]\![raise,OnWeatherView]"]Weather data by Open-Meteo.com\__q'
+		'\__q[script:"\![open,browser,https://open-meteo.com/]\![raise,OnWeatherView]"]via Open-Meteo.com\__q'
 		--
 		'\e'
 	}
@@ -291,7 +367,6 @@ OnWeatherViewCommon
 {
 	_now = GETTIME()
 	_data = ''
-	_width = TOINT(CurrentBalloon_ValidWidth/2)
 
 	if TimeMode == 1 {
 		_data = Result_Mode1
@@ -375,23 +450,9 @@ OnWeatherViewCommon
 	}
 	_t += _timetext + _timeoffset
 	_t += '\n'
-	_t += '\f[align,left]'
-	_n = ARRAYSIZE(WeatherDisplayItems)
-	_col = 0
-	for _i=0; _i<_n; _i++ {
-		_itemId = WeatherDisplayItems[_i]
-		if _itemId == 'precipitation_probability' && IsInfoTime == 'past' {
-			continue
-		}
-		if _col % 2 == 1 {
-			_t += "\_l[%(_width),]"
-		}
-		_t += WeatherItemFormat(_itemId, _data, _time, 1)
-		if _col % 2 == 1 {
-			_t += '\n'
-		}
-		_col++
-	}
+	WeatherRowItems = WeatherDisplayItems
+	WeatherFmtData = _data
+	_t += WeatherItemsRow(_time, 1)
 
 	_t
 }
@@ -399,7 +460,6 @@ OnWeatherViewCommon
 OnWeatherViewCurrent
 {
 	_data = Result_Mode0
-	_width = TOINT(CurrentBalloon_ValidWidth/2)
 	_t = ''
 
 	_jisa_sec = _data[2] + CurrentUtcOffsetSec
@@ -408,7 +468,15 @@ OnWeatherViewCurrent
 	_time2 = GETSECCOUNT(_time[0], _time[1], _time[2], 0, _time[4], _time[5]-16, _time[6])
 
 	_timetext = GETTIME(_data[3]+_jisa_sec)
-	_time = _timetext[4]
+	//hourly.time(_data[10])からcurrent.time(_data[3])と一致する位置を探し、
+	//hourly系配列(降水確率等)への添字とする("時"の数値をそのまま使うと
+	//hourly.timeの先頭時刻とズレがある地点・時間帯でNoDataになるため)
+	_time = 0
+	for _hc=0; _hc<24; _hc++ {
+		if TOINT(_data[10][_hc]) == _data[3] {
+			_time = _hc
+		}
+	}
 	_time3 = _data[3]
 
 	if _time2 > _time3 {
@@ -462,20 +530,9 @@ OnWeatherViewCurrent
 	}
 	_t += _timetext + _timeoffset
 	_t += '\n'
-	_t += '\f[align,left]'
-	_n = ARRAYSIZE(WeatherDisplayItems)
-	_col = 0
-	for _i=0; _i<_n; _i++ {
-		_itemId = WeatherDisplayItems[_i]
-		if _col % 2 == 1 {
-			_t += "\_l[%(_width),]"
-		}
-		_t += WeatherItemFormat(_itemId, _data, _time, 0)
-		if _col % 2 == 1 {
-			_t += '\n'
-		}
-		_col++
-	}
+	WeatherRowItems = WeatherDisplayItems
+	WeatherFmtData = _data
+	_t += WeatherItemsRow(_time, 0)
 
 	_t
 }

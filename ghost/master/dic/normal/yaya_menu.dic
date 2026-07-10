@@ -48,14 +48,14 @@ OnMenu
 	_t += '\__q\n'
 	
 	_t += _geo
-	_t += '\n[125]'
+	_t += '\n[150]'
 	
 	_t += '\![*]\__q[OnTimeModeSelect]'
 	_t += SHIORI3FW.MakeJustText('時刻',_length)
 	_t += '\__q\n'
 	
 	_t += _mode
-	_t += '\n[125]'
+	_t += '\n[150]'
 	
 	_BalloonDir = SPLIT( SHIORI3FW.BalloonPath , '/' , 0 )
 	_BalloonDir = _BalloonDir[ARRAYSIZE(_BalloonDir)-2]
@@ -70,13 +70,13 @@ OnMenu
 		_t += '\f[strike,1]背景色の変更\f[strike,0]\n'
 		_t += '非対応バルーン使用中'
 	}
-	_t += '\n[125]'
+	_t += '\n[150]'
 
 	_t += '\![*]\__q[OnWeatherDisplayItemsSelect]'
 	_t += SHIORI3FW.MakeJustText('表示項目',_length)
 	_t += '\__q\n'
 	_t += '選択中: ' + TOSTR(ARRAYSIZE(WeatherDisplayItems)) + '/6項目'
-	_t += '\n[125]'
+	_t += '\n[150]'
 
 	_t += '\![*]\__q[script:"\![open,readme]\![raise,OnMenu]"]'
 	_t += SHIORI3FW.MakeJustText('readmeを開く',_length)
