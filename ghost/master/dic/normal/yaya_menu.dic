@@ -4,12 +4,48 @@
 //******************************************************************************
 
 //------------------------------------------------------------------------------
-//メインメニュー展開
+//メインメニュー展開(グループ折り畳み、「天気表示設定」を開いた状態から開始)
 //------------------------------------------------------------------------------
 OnMenu
 {
 	IsDisplay = 1
+	OnMenuGroup('weather')
+}
 
+//reference[0] 展開中のグループ名('weather'/'other')。空なら全グループ閉じた状態
+//_argv[0] グループを開いた状態にする。現状、OnMenuから呼び出された時のみ使用。
+OnMenuGroup
+{
+	_openGroup = reference[0]
+	_t = ''
+
+	if _openGroup == 'weather' || _argv[0] == 'weather' {
+		_t += '\__q[OnMenuGroup,]∨天気表示設定\__q\n'
+		_t += MenuWeatherGroupItems()
+	}
+	else {
+		_t += '\__q[OnMenuGroup,weather]＞天気表示設定\__q\n[100]'
+	}
+
+	if _openGroup == 'other' {
+		_t += '\__q[OnMenuGroup,]∨見た目・その他\__q\n'
+		_t += MenuOtherGroupItems()
+	}
+	else {
+		_t += '\__q[OnMenuGroup,other]＞見た目・その他\__q'
+	}
+
+	ScriptHead
+	--
+	'\![timerraise,0,1,OnWeatherInfoRequest]'
+	//情報取得の予約を取り消す
+	--
+	_t + CloseMenu + '\e'
+}
+
+//---- 「天気表示設定」グループの項目群(緯度経度・時刻・表示項目)
+MenuWeatherGroupItems
+{
 	_geo = ''
 	if ISVAR('GeoCoordinates') == 0 {
 		_geo = '未設定'
@@ -40,62 +76,43 @@ OnMenu
 	}
 
 	_t = ''
-	
-	_length = CurrentBalloon_SingleLineLength - 4
+	_t += '\_l[1em,]\![*]\__q[OnGeoCoordinatesSelect]緯度経度  ' + _geo + '\__q'
+	_t += '\n[100]'
+	_t += '\_l[1em,]\![*]\__q[OnTimeModeSelect]時刻      ' + _mode + '\__q'
+	_t += '\n[100]'
+	_t += '\_l[1em,]\![*]\__q[OnWeatherDisplayItemsSelect]表示項目  選択中: ' + TOSTR(ARRAYSIZE(WeatherDisplayItems)) + '/6項目\__q\n'
+	_t += '\_n\f[color,disable]────────────────\f[color,default]\_n'
+	_t += '\n[100]'
 
-	_t += '\![*]\__q[OnGeoCoordinatesSelect]'
-	_t += SHIORI3FW.MakeJustText('緯度経度',_length)
-	_t += '\__q\n'
-	
-	_t += _geo
-	_t += '\n[150]'
-	
-	_t += '\![*]\__q[OnTimeModeSelect]'
-	_t += SHIORI3FW.MakeJustText('時刻',_length)
-	_t += '\__q\n'
-	
-	_t += _mode
-	_t += '\n[150]'
-	
+	_t
+}
+
+//---- 「見た目・その他」グループの項目群(背景色・readme)
+MenuOtherGroupItems
+{
 	_BalloonDir = SPLIT( SHIORI3FW.BalloonPath , '/' , 0 )
 	_BalloonDir = _BalloonDir[ARRAYSIZE(_BalloonDir)-2]
+
+	_t = ''
 	if STRSTR( SHIORI3FW.BalloonName , 'WeatherTimeCapsule' , 0 ) >= 0 || STRSTR( _BalloonDir , 'WeatherTimeCapsule' , 0 ) >= 0 {
-		_t += '\![*]\__q[OnColorThemeSelect,1]'
-		_t += SHIORI3FW.MakeJustText('背景色の変更',_length)
-		_t += '\__q\n'
-		_t += '設定中: ' + ColorTheme[1]
+		_t += '\_l[1em,]\![*]\__q[OnColorThemeSelect,1]背景色の変更  設定中: ' + ColorTheme[1] + '\__q'
 	}
 	else {
-		_t += '\![*]'
-		_t += '\f[strike,1]背景色の変更\f[strike,0]\n'
-		_t += '非対応バルーン使用中'
+		_t += '\_l[1em,]\![*]\f[strike,1]背景色の変更\f[strike,0]  対応バルーン使用中'
 	}
-	_t += '\n[150]'
+	_t += '\n[100]'
+	_t += '\_l[1em,]\![*]\__q[script:"\![open,readme]\![raise,OnMenu]"]readmeを開く  操作説明、使用素材のライセンス等\__q'
 
-	_t += '\![*]\__q[OnWeatherDisplayItemsSelect]'
-	_t += SHIORI3FW.MakeJustText('表示項目',_length)
-	_t += '\__q\n'
-	_t += '選択中: ' + TOSTR(ARRAYSIZE(WeatherDisplayItems)) + '/6項目'
-	_t += '\n[150]'
-
-	_t += '\![*]\__q[script:"\![open,readme]\![raise,OnMenu]"]'
-	_t += SHIORI3FW.MakeJustText('readmeを開く',_length)
-	_t += '\__q\n'
-	_t += '操作説明、使用素材のライセンス等'
-	
-	ScriptHead
-	--
-	'\![timerraise,0,1,OnWeatherInfoRequest]'
-	//情報取得の予約を取り消す
-	--
-	_t + CloseMenu + '\e'
+	_t
 }
 
 CloseMenu
 {
 	'\_l[0,0]\f[align,right]\f[height,150%]'
 	--
-	if _argc > 0 { '\__q[OnMenu]\_u[0x1F519]\__q' }
+	if _argv[0] == 'Menu_weather' { '\__q[OnMenuGroup,weather]\_u[0x1F519]\__q' }
+	elseif _argv[0] == 'Menu_other' { '\__q[OnMenuGroup,other]\_u[0x1F519]\__q' }
+	elseif _argv[0] == 'OnGeoCoordinatesSelect' { '\__q[OnGeoCoordinatesSelect]\_u[0x1F519]\__q' }
 	--
 	'\__q[OnMenu_CANCEL]\_u[0x1F51D]\__q'
 }
@@ -323,7 +340,7 @@ OnGeoCoordinatesSelect
 	--
 	_t
 	--
-	CloseMenu(1)
+	CloseMenu('Menu_weather')
 	--
 	'\e'
 }
@@ -445,7 +462,7 @@ OnGeoCoordinatesSelect_List
 	--
 	'\f[align,center]' + List_Pager( 'OnGeoCoordinatesSelect_List' , _CurrentPage , _LastPage , _CurrentList )
 	--
-	CloseMenu(1)
+	CloseMenu('OnGeoCoordinatesSelect')
 	--
 	'\e'
 }
@@ -470,7 +487,7 @@ OnGeoCoordinatesSelect_InputExec
 	--
 	'緯度経度がコピーされます。'
 	--
-	CloseMenu(1)
+	CloseMenu('OnGeoCoordinatesSelect')
 	--
 	'\e'
 }
@@ -580,7 +597,7 @@ OnTimeModeSelect
 	_t += '6日以上前の情報は設定変更後1回のみ更新\n'
 	_t += 'それ以外は毎時1分に情報更新'
 
-	ScriptHead + _t + CloseMenu(1) + '\e'
+	ScriptHead + _t + CloseMenu('Menu_weather') + '\e'
 }
 
 OnTimeModeSet
@@ -879,7 +896,7 @@ OnColorThemeSelect_List
 		}
 	}
 
-	ScriptHead + '\c' + _t + CloseMenu(1) + '\e'
+	ScriptHead + '\c' + _t + CloseMenu('Menu_other') + '\e'
 }
 
 OnColorThemeSet
@@ -954,7 +971,7 @@ OnWeatherDisplayItemsSelect
 		_t += '\n'
 	}
 
-	ScriptHead + _t + CloseMenu(1) + '\e'
+	ScriptHead + _t + CloseMenu('Menu_weather') + '\e'
 }
 
 OnWeatherDisplayItemToggle
