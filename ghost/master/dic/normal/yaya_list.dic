@@ -1,3 +1,31 @@
+//******************************************************************************
+//天気表示項目定義
+//******************************************************************************
+WeatherItemDefs : array
+{
+	//id,label,unit,format,DataIndex_Current,DataIndex_Common
+	'temperature,気温,℃,$5.1f,6,7'
+	'precipitation,降水量,mm,$4.1f,7,8'
+	'precipitation_probability,降水確率(1h),％,$4.0f,11,4'
+	'wind_speed,風速,m/s,$5.1f,8,9'
+	'wind_direction,風向,,,9,10'
+	'apparent_temperature,体感温度,℃,$5.1f,12,11'
+	'humidity,湿度,％,$4.0f,13,12'
+	'pressure,気圧,hPa,$6.1f,14,13'
+}
+
+WeatherItemDefs_Ids : array
+{
+	'temperature'
+	'precipitation'
+	'precipitation_probability'
+	'wind_speed'
+	'wind_direction'
+	'apparent_temperature'
+	'humidity'
+	'pressure'
+}
+
 WeaterCodeDescription
 {
 	case _argv[0] {

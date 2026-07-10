@@ -1,0 +1,26 @@
+# SSPゴースト用 .gitignore
+
+# 更新用ファイル
+updates.txt
+
+# ベースウェア等動作用ファイル
+ghost/master/profile/
+shell/master/profile/
+ghost/master/var/
+
+# 追加シェル（shell/master以外のフォルダ）
+shell/*/
+!shell/master/
+
+# 開発用のログファイル
+ghost/master/ssp_shiori_log.txt
+
+# セーブデータ
+ghost/master/yaya_variable.cfg
+
+# その他の一時ファイル・システムファイル
+*.tmp
+*.log
+*~
+.DS_Store
+Thumbs.db

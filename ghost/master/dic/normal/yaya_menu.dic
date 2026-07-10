@@ -48,14 +48,14 @@ OnMenu
 	_t += '\__q\n'
 	
 	_t += _geo
-	_t += '\n[150]'
+	_t += '\n[125]'
 	
 	_t += '\![*]\__q[OnTimeModeSelect]'
 	_t += SHIORI3FW.MakeJustText('時刻',_length)
 	_t += '\__q\n'
 	
 	_t += _mode
-	_t += '\n[150]'
+	_t += '\n[125]'
 	
 	_BalloonDir = SPLIT( SHIORI3FW.BalloonPath , '/' , 0 )
 	_BalloonDir = _BalloonDir[ARRAYSIZE(_BalloonDir)-2]
@@ -70,7 +70,13 @@ OnMenu
 		_t += '\f[strike,1]背景色の変更\f[strike,0]\n'
 		_t += '非対応バルーン使用中'
 	}
-	_t += '\n[150]'
+	_t += '\n[125]'
+
+	_t += '\![*]\__q[OnWeatherDisplayItemsSelect]'
+	_t += SHIORI3FW.MakeJustText('表示項目',_length)
+	_t += '\__q\n'
+	_t += '選択中: ' + TOSTR(ARRAYSIZE(WeatherDisplayItems)) + '/6項目'
+	_t += '\n[125]'
 
 	_t += '\![*]\__q[script:"\![open,readme]\![raise,OnMenu]"]'
 	_t += SHIORI3FW.MakeJustText('readmeを開く',_length)
@@ -480,6 +486,7 @@ OnGeoCoordinatesSelect_Input
 		Result_Mode0 = IARRAY
 		Result_Mode1 = IARRAY
 		Result_Mode2 = IARRAY
+		SAVEVAR()
 		OnGeoCoordinatesSelect
 	}
 	else {
@@ -513,6 +520,8 @@ OnGeoCoordinatesSelect_Set
 	Result_Mode0 = IARRAY
 	Result_Mode1 = IARRAY
 	Result_Mode2 = IARRAY
+
+	SAVEVAR()
 
 	OnGeoCoordinatesSelect
 }
@@ -584,6 +593,7 @@ OnTimeModeSet
 		Result_Mode1 = IARRAY
 		Result_Mode2 = IARRAY
 		IsInfoTime = 'current'
+		SAVEVAR()
 		OnTimeModeSelect
 	}
 	elseif TimeMode == 1 {
@@ -699,6 +709,8 @@ OnTimeModeSet_Offset_TimeInput
 	Result_Mode1 = IARRAY
 	Result_Mode2 = IARRAY
 
+	SAVEVAR()
+
 	OnTimeModeSelect
 }
 
@@ -801,7 +813,9 @@ OnTimeModeSet_Fixed_TimeInput
 	Result_Mode0 = IARRAY
 	Result_Mode1 = IARRAY
 	Result_Mode2 = IARRAY
-	
+
+	SAVEVAR()
+
 	OnTimeModeSelect
 }
 
@@ -875,7 +889,84 @@ OnColorThemeSet
 	ColorTheme[0] = TOINT(ColorThemeList[_num][1])
 	ColorTheme[1] = ColorThemeList[_num][0]
 
+	SAVEVAR()
+
 	OnColorThemeSelect_List( _page )
+}
+
+//---- 天気表示項目の選択・並び替え
+OnWeatherDisplayItemsSelect
+{
+	_length = CurrentBalloon_SingleLineLength - 8
+	_t = ''
+
+	_t += '\f[bold,1]表示項目\f[bold,0]\n'
+	_t += '最大6項目まで選択できます。選択中: ' + TOSTR(ARRAYSIZE(WeatherDisplayItems)) + '/6'
+	_t += '\n[150]'
+
+	//表示順は WeatherDisplayItems(選択済み・並び替え可能) を先に、
+	//続けて未選択項目を WeatherItemDefs の定義順で並べる
+	_orderedIds = IARRAY
+	_selSize = ARRAYSIZE(WeatherDisplayItems)
+	for _i=0; _i<_selSize; _i++ {
+		_orderedIds[_i] = WeatherDisplayItems[_i]
+	}
+	_defsize = ARRAYSIZE(WeatherItemDefs_Ids)
+	for _i=0; _i<_defsize; _i++ {
+		_id = WeatherItemDefs_Ids[_i]
+		if ASEARCH(_id, WeatherDisplayItems) < 0 {
+			_orderedIds[ARRAYSIZE(_orderedIds)] = _id
+		}
+	}
+
+	_orderedSize = ARRAYSIZE(_orderedIds)
+	for _i=0; _i<_orderedSize; _i++ {
+		_id = _orderedIds[_i]
+		_defIdx = ASEARCH(_id, WeatherItemDefs_Ids)
+		_label = WeatherItemDefs[_defIdx][1]
+		_selIdx = ASEARCH(_id, WeatherDisplayItems)
+
+		if _selIdx >= 0 {
+			_t += '\f[bold,1][x]\f[bold,0]'
+		}
+		else {
+			_t += '\_?[ ]\_?'
+		}
+
+		_t += "\__q[OnWeatherDisplayItemToggle,%(_id)]"
+		_t += SHIORI3FW.MakeJustText(_label,_length)
+		_t += '\__q'
+
+		if _selIdx > 0 {
+			_t += "\__q[OnWeatherDisplayItemMove,%(_id),up]▲\__q"
+		}
+		else {
+			_t += '\f[color,disable]▲\f[color,default]'
+		}
+
+		if _selIdx >= 0 && _selIdx < (_selSize-1) {
+			_t += "\__q[OnWeatherDisplayItemMove,%(_id),down]▼\__q"
+		}
+		else {
+			_t += '\f[color,disable]▼\f[color,default]'
+		}
+
+		_t += '\n'
+	}
+
+	ScriptHead + _t + CloseMenu(1) + '\e'
+}
+
+OnWeatherDisplayItemToggle
+{
+	WeatherDisplayItemToggle(reference[0])
+	OnWeatherDisplayItemsSelect
+}
+
+OnWeatherDisplayItemMove
+{
+	WeatherDisplayItemMove(reference[0], reference[1])
+	OnWeatherDisplayItemsSelect
 }
 
 ColorThemeList : array

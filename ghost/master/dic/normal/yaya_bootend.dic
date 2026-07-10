@@ -69,6 +69,7 @@ OnGhostLoad
 	if ISVAR('Result_Mode2') == 0 { Result_Mode2 = IARRAY }
 	if ISVAR('IsInfoTime') == 0 { IsInfoTime = 'current' }
 	if ISVAR('IsWaitingWeatherInfoRequest') == 0 { IsWaitingWeatherInfoRequest = 0 }
+	if ISVAR('WeatherDisplayItems') == 0 { WeatherDisplayItems = ('temperature','precipitation','precipitation_probability','wind_speed','wind_direction') }
 }
 
 //******************************************************************************
