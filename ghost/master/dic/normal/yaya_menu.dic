@@ -101,7 +101,7 @@ MenuOtherGroupItems
 		_t += '\_l[1em,]\![*]\f[strike,1]背景色の変更\f[strike,0]  対応バルーン使用中'
 	}
 	_t += '\n[100]'
-	_t += '\_l[1em,]\![*]\__q[script:"\![open,readme]\![raise,OnMenu]"]readmeを開く  操作説明、使用素材のライセンス等\__q'
+	_t += '\_l[1em,]\![*]\__q[script:"\![open,readme]\![raise,OnMenuGroup,other]"]readmeを開く  操作説明、使用素材のライセンス等\__q'
 
 	_t
 }
@@ -637,7 +637,7 @@ OnTimeModeSet_Offset_DateInputExec
 	--
 	'"]'
 	--
-	'取得開始する日付を選択してください。\n過去は1940年1月1日から、\n未来は15日後までです。'
+	'取得開始する日付を選択してください。\n過去は1940年1月1日から、\n未来は14日後までです。'
 	--
 	'\e'
 }
@@ -696,13 +696,13 @@ OnTimeModeSet_Offset_TimeInput
 
 	_now = GETTIME()
 	_pastlimit = GETSECCOUNT( 1940 , 1 , 1 , 0 , 0 , 0 , 0 )
-	_futurelimit = GETSECCOUNT( _now[0] , _now[1] , _now[2]+15 , 0 , _now[4] , _now[5] , _now[6] )
+	_futurelimit = GETSECCOUNT( _now[0] , _now[1] , _now[2]+14 , 0 , _now[4] , _now[5] , _now[6] )
 
 	if _sec_input > _sec_now {
 		//未来方向
 		IsInfoTime = 'future'
 		if _sec_input >= _futurelimit {
-			//未来方向は16日後まで
+			//未来方向は14日後まで(Open-Meteoのstart_date/end_dateパラメータの実際の上限)
 			TimeOffset = _futurelimit - _sec_now
 		}
 		else {
@@ -745,7 +745,7 @@ OnTimeModeSet_Fixed_DateInputExec
 	--
 	'"]'
 	--
-	'取得する日付を選択してください。\n過去は1940年1月1日から、\n未来は15日後までです。'
+	'取得する日付を選択してください。\n過去は1940年1月1日から、\n未来は14日後までです。'
 	--
 	'\e'
 }
@@ -801,13 +801,13 @@ OnTimeModeSet_Fixed_TimeInput
 
 	_now = GETTIME()
 	_pastlimit = GETSECCOUNT( 1940 , 1 , 1 , 0 , 0 , 0 , 0 )
-	_futurelimit = GETSECCOUNT( _now[0] , _now[1] , _now[2]+15 , 0 , _now[4] , _now[5] , _now[6] )
+	_futurelimit = GETSECCOUNT( _now[0] , _now[1] , _now[2]+14 , 0 , _now[4] , _now[5] , _now[6] )
 
 	if _sec_input > _sec_now {
 		//未来方向
 		IsInfoTime = 'future'
 		if _sec_input >= _futurelimit {
-			//未来方向は16日後まで
+			//未来方向は14日後まで(Open-Meteoのstart_date/end_dateパラメータの実際の上限)
 			TimeFixed = _futurelimit - _sec_now
 		}
 		else {
@@ -943,14 +943,13 @@ OnWeatherDisplayItemsSelect
 		_label = WeatherItemDefs[_defIdx][1]
 		_selIdx = ASEARCH(_id, WeatherDisplayItems)
 
+		_t += "\__q[OnWeatherDisplayItemToggle,%(_id)]"
 		if _selIdx >= 0 {
-			_t += '\f[bold,1][x]\f[bold,0]'
+			_t += '[x]'
 		}
 		else {
 			_t += '\_?[ ]\_?'
 		}
-
-		_t += "\__q[OnWeatherDisplayItemToggle,%(_id)]"
 		_t += SHIORI3FW.MakeJustText(_label,_length)
 		_t += '\__q'
 

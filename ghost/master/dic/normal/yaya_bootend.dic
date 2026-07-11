@@ -47,6 +47,7 @@ OnGhostLoad
 	//起動ごとに初期化する変数
 	IsDisplay = 1
 	LastTickTime_GetWeatherInfo = 0
+	WeatherFailCount = 0
 
 	//変数が無かったら初期値をセットしておく
 	if ISVAR('LastTime_GetWeatherInfo') == 0 { LastTime_GetWeatherInfo = 0 }
@@ -103,6 +104,7 @@ OnGhostUnload
 	'SHIORI3FW.BalloonPath'
 	'WeatherRowItems'
 	'WeatherFmtData'
+	'WeatherPressureTrendIdx'
 }
 
 //******************************************************************************
