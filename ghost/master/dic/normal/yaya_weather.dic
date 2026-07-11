@@ -142,15 +142,289 @@ AngleToDirection
 }
 
 //******************************************************************************
+//表示項目1件分のテキストを整形する
+//_argv[0] 項目id
+//_argv[1] _time(時刻添字。Currentレイアウトの一部項目でのみ使用)
+//_argv[2] 1ならCommon(過去/未来)レイアウト、0ならCurrentレイアウト
+//※_data配列は引数展開を避けるため、呼び出し前にグローバル変数
+//  WeatherFmtData にセットしておくこと
+//******************************************************************************
+//---- 気圧トレンド矢印(3時間前との差分から判定)
+//_argv[0] 現在値(hPa) _argv[1] 3時間前の値(hPa)
+PressureTrend
+{
+	_ptNow = _argv[0]
+	_ptPrev = _argv[1]
+	_ptResult = ''
+
+	if STRLEN(_ptNow) == 0 || _ptNow == 'NoData' || _ptNow == 'null' || STRLEN(_ptPrev) == 0 || _ptPrev == 'NoData' || _ptPrev == 'null' {
+		_ptResult = ''
+	}
+	else {
+		_ptDiff = TOREAL(_ptNow) - TOREAL(_ptPrev)
+		if _ptDiff >= 1 {
+			_ptResult = '↑'
+		}
+		elseif _ptDiff <= -1 {
+			_ptResult = '↓'
+		}
+		else {
+			_ptResult = '→'
+		}
+	}
+
+	_ptResult
+}
+
+//---- 前にスペースを補完する関数(右寄せ用)
+//_argv[0] テキスト　_argv[1] 文字数（半角換算）
+WeatherMakeRightText
+{
+	_wmrText = _argv[0]
+	_wmrLen = _argv[1] - GETSTRBYTES(_wmrText, 127)
+
+	if _wmrLen <= 0 {
+		_wmrText = SHIORI3FW.MakeShortText(_wmrText, _argv[1])
+	}
+	else {
+		_wmrSpace = '                                                                                    '
+		_wmrText = SUBSTR(_wmrSpace, 0, _wmrLen) + _wmrText
+	}
+
+	_wmrText
+}
+
+WeatherItemFormat
+{
+	_id = _argv[0]
+	_time = _argv[1]
+	_isCommon = _argv[2]
+	_data = WeatherFmtData
+
+	//ラベル部分・値部分をそれぞれ固定幅にし、項目間で表示位置を揃える
+	//最長ラベル「降水確率:」「体感温度:」が半角換算9文字のため9に設定
+	_labelWidth = 9
+	_valWidth = 9
+
+	_t = ''
+	_num = ASEARCH(_id, WeatherItemDefs_Ids)
+
+	if _num >= 0 {
+		_label = ''
+		_unit = ''
+		_format = ''
+		_i = 0
+		case _id {
+			when 'temperature' {
+				_label = '気温'
+				_unit = '℃'
+				_format = '$5.1f'
+				if _isCommon == 1 { _i = 7 } else { _i = 6 }
+			}
+			when 'precipitation' {
+				_label = '降水量'
+				_unit = 'mm'
+				_format = '$4.1f'
+				if _isCommon == 1 { _i = 8 } else { _i = 7 }
+			}
+			when 'precipitation_probability' {
+				_label = '降水確率'
+				_unit = '％'
+				_format = '$4.0f'
+				if _isCommon == 1 { _i = 4 } else { _i = 11 }
+			}
+			when 'wind_speed' {
+				_label = '風速'
+				_unit = 'm/s'
+				_format = '$5.1f'
+				if _isCommon == 1 { _i = 9 } else { _i = 8 }
+			}
+			when 'wind_direction' {
+				_label = '風向'
+				if _isCommon == 1 { _i = 10 } else { _i = 9 }
+			}
+			when 'apparent_temperature' {
+				_label = '体感温度'
+				_unit = '℃'
+				_format = '$5.1f'
+				if _isCommon == 1 { _i = 11 } else { _i = 12 }
+			}
+			when 'humidity' {
+				_label = '湿度'
+				_unit = '％'
+				_format = '$4.0f'
+				if _isCommon == 1 { _i = 12 } else { _i = 13 }
+			}
+			when 'pressure' {
+				_label = '気圧'
+				_unit = 'hPa'
+				_format = '$6.1f'
+				if _isCommon == 1 { _i = 13 } else { _i = 14 }
+			}
+		}
+
+		_val = ''
+		if _id == 'precipitation_probability' || _isCommon == 1 {
+			//降水確率、またはCommonレイアウトは時刻添字あり
+			_val = _data[_i][_time]
+		}
+		else {
+			//Currentレイアウトのスカラー項目
+			_val = _data[_i]
+		}
+
+		_valText = ''
+		if STRLEN(_val) == 0 {
+			_valText = 'NoData'
+		}
+		elseif _val == 'NoData' || _val == 'null' {
+			_valText = 'NoData'
+		}
+		elseif _id == 'wind_direction' {
+			_valText = AngleToDirection(_val)
+		}
+		else {
+			_valText = STRFORM(_format, _val) + _unit
+		}
+
+		_trendText = ''
+		if _id == 'pressure' && _valText != 'NoData' {
+			_ptPrev = ''
+			if _isCommon == 1 {
+				if _time >= 3 {
+					_ptPrev = _data[13][_time-3]
+				}
+			}
+			if _isCommon == 0 && WeatherPressureTrendIdx >= 0 {
+				_ptPrev = _data[15][WeatherPressureTrendIdx]
+			}
+			_trendText = PressureTrend(_val, _ptPrev)
+		}
+		//矢印の有無に関わらず幅を固定し、レイアウト崩れを防ぐ(矢印は全角1文字=半角2文字換算)
+		_trendText = SHIORI3FW.MakeJustText(_trendText, 2)
+
+		_t = SHIORI3FW.MakeJustText(_label + ':', _labelWidth) + WeatherMakeRightText(_valText, _valWidth) + _trendText
+	}
+
+	_t
+}
+
+//******************************************************************************
+//表示項目一覧を2列固定幅の中央揃えテキストに整形する
+//_argv[0] _time(時刻添字)
+//_argv[1] 1ならCommon(過去/未来)レイアウト、0ならCurrentレイアウト
+//※表示対象id配列と_data配列は引数展開を避けるため、呼び出し前に
+//  グローバル変数 WeatherRowItems / WeatherFmtData にセットしておくこと
+//******************************************************************************
+WeatherItemsRow
+{
+	_rowTime = _argv[0]
+	_rowIsCommon = _argv[1]
+	_rowItems = WeatherRowItems
+
+	_rowResult = ''
+	_rowLine = ''
+	_rowCol = 0
+	_rowN = ARRAYSIZE(_rowItems)
+	for _rowI=0; _rowI<_rowN; _rowI++ {
+		_rowItemId = _rowItems[_rowI]
+		if _rowItemId == 'precipitation_probability' && _rowIsCommon == 1 && IsInfoTime == 'past' {
+			continue
+		}
+
+		_rowText = WeatherItemFormat(_rowItemId, _rowTime, _rowIsCommon)
+		if _rowCol % 2 == 0 {
+			_rowLine = _rowText
+		}
+		else {
+			//左右カラムの間に区切りの空白を挟む
+			_rowLine += '   ' + _rowText
+			_rowResult += '\f[align,center]' + _rowLine + '\n'
+			_rowLine = ''
+		}
+		_rowCol++
+	}
+	//奇数個で余った最後の1項目
+	if _rowCol % 2 == 1 {
+		_rowResult += '\f[align,center]' + _rowLine + '\n'
+	}
+
+	_rowResult
+}
+
+//******************************************************************************
+//表示項目のON/OFF切り替え・並び替え(状態変更のみ、再描画はしない)
+//******************************************************************************
+WeatherDisplayItemToggle
+{
+	_id = _argv[0]
+	_idx = ASEARCH(_id, WeatherDisplayItems)
+
+	if _idx >= 0 {
+		//選択済みなので外す
+		_new = IARRAY
+		_n = ARRAYSIZE(WeatherDisplayItems)
+		_w = 0
+		for _c=0; _c<_n; _c++ {
+			if _c != _idx {
+				_new[_w] = WeatherDisplayItems[_c]
+				_w++
+			}
+		}
+		WeatherDisplayItems = _new
+	}
+	elseif ARRAYSIZE(WeatherDisplayItems) < 6 {
+		//未選択かつ上限未満なので末尾に追加
+		WeatherDisplayItems[ARRAYSIZE(WeatherDisplayItems)] = _id
+	}
+	//上限6項目に達している場合は何もしない
+
+	SAVEVAR()
+}
+
+WeatherDisplayItemMove
+{
+	//_argv[0] 項目id, _argv[1] 'up' または 'down'
+	_id = _argv[0]
+	_dir = _argv[1]
+	_idx = ASEARCH(_id, WeatherDisplayItems)
+	_n = ARRAYSIZE(WeatherDisplayItems)
+
+	if _idx < 0 {
+		return
+	}
+
+	if _dir == 'up' && _idx > 0 {
+		_tmp = WeatherDisplayItems[_idx-1]
+		WeatherDisplayItems[_idx-1] = WeatherDisplayItems[_idx]
+		WeatherDisplayItems[_idx] = _tmp
+	}
+	elseif _dir == 'down' && _idx < (_n-1) {
+		_tmp = WeatherDisplayItems[_idx+1]
+		WeatherDisplayItems[_idx+1] = WeatherDisplayItems[_idx]
+		WeatherDisplayItems[_idx] = _tmp
+	}
+	//境界(先頭でup、末尾でdown)は何もしない
+
+	SAVEVAR()
+}
+
+//******************************************************************************
 //取得済みの項目を見せる
 //******************************************************************************
 OnWeatherView
 {
 	if (TimeMode == 0 && STRLEN(Result_Mode0) <= 0) || (TimeMode == 1 && STRLEN(Result_Mode1) <= 0) || (TimeMode == 2 && STRLEN(Result_Mode2) <= 0) {
-		OnWeatherInfoRequest
+		if WeatherFailCount >= 3 {
+			OnWeatherViewError
+		}
+		else {
+			OnWeatherInfoRequest
+		}
 	}
 	else {
 		IsDisplay = 1
+		WeatherFailCount = 0
 
 		ScriptHead
 		--
@@ -168,17 +442,44 @@ OnWeatherView
 		--
 		"\f[default]\_l[0,%(CurrentBalloon_ValidHeight)]\_l[,@-1em]\f[align,right]"
 		--
-		'\__q[script:"\![open,browser,https://open-meteo.com/]\![raise,OnWeatherView]"]Weather data by Open-Meteo.com\__q'
+		'\__q[script:"\![open,browser,https://open-meteo.com/]\![raise,OnWeatherView]"]via Open-Meteo.com\__q'
 		--
 		'\e'
 	}
+}
+
+//------------------------------------------------------------------------------
+//天気情報の取得に一定回数失敗した際の固定表示(自動再取得ループを止め、
+//設定変更・再試行への導線を必ず確保する)
+//------------------------------------------------------------------------------
+OnWeatherViewError
+{
+	IsDisplay = 1
+
+	ScriptHead
+	--
+	'\![timerraise,0,1,OnWeatherInfoRequest]'
+	//情報取得の予約を取り消す
+	--
+	'天気情報の取得に失敗しました。\n設定を確認し、再試行してください。\n[200]'
+	--
+	'\![*]\__q[OnMenu]設定画面を開く\__q\n[100]'
+	--
+	'\![*]\__q[OnWeatherInfoRequestRetry]再試行\__q'
+	--
+	'\e'
+}
+
+OnWeatherInfoRequestRetry
+{
+	WeatherFailCount = 0
+	OnWeatherInfoRequest
 }
 
 OnWeatherViewCommon
 {
 	_now = GETTIME()
 	_data = ''
-	_width = TOINT(CurrentBalloon_ValidWidth/2)
 
 	if TimeMode == 1 {
 		_data = Result_Mode1
@@ -262,77 +563,9 @@ OnWeatherViewCommon
 	}
 	_t += _timetext + _timeoffset
 	_t += '\n'
-	_t += '\f[align,left]'
-
-	_t += '降水量　　　: '
-	if STRLEN(_data[8][_time]) == 0 {
-		_t += 'NoData'
-	}
-	elseif _data[8][_time] == 'NoData' || _data[8][_time] == 'null' {
-		_t += 'NoData'
-	}
-	else {
-		_t += STRFORM('$4.1f', _data[8][_time]) + 'mm'
-	}
-
-	_t += "\_l[%(_width),]"
-	_t += '気温: '
-	if STRLEN(_data[7][_time]) == 0 {
-		_t += 'NoData'
-	}
-	elseif _data[7][_time] == 'NoData' || _data[7][_time] == 'null' {
-		_t += 'NoData'
-	}
-	else {
-		_t += STRFORM('$5.1f', _data[7][_time]) + '℃'
-	}
-	_t += '\n'
-
-	if IsInfoTime != 'past' {
-		_t += '降水確率(1h): '
-		if STRLEN(_data[4][_time]) == 0 {
-			_t += 'NoData'
-		}
-		elseif _data[4][_time] == 'NoData' || _data[4][_time] == 'null' {
-			_t += 'NoData'
-		}
-		else {
-			_t += STRFORM('$4.0f', _data[4][_time]) + '％'
-		}
-	}
-
-	_t += "\_l[%(_width),]"
-	_t += '風速: '
-	if STRLEN(_data[9][_time]) == 0 {
-		_t += 'NoData'
-	}
-	elseif _data[9][_time] == 'NoData' || _data[9][_time] == 'null' {
-		_t += 'NoData'
-	}
-	else {
-		_t += STRFORM('$5.1f', _data[9][_time]) + 'm/s'
-	}
-	_t += '\n'
-
-	// _t += '予報時刻: '
-	// if STRLEN(_data[3][_time])==0 { _t += 'NoData' }
-	// elseif _data[3][_time] == 'NoData' || _data[3][_time] == 'null' { _t += 'NoData' }
-	// else {
-	// 	_yoho = GETTIME(TOINT(_data[3][_time])+_jisa_sec)
-	// 	_t += STRFORM('$04d$02d$02d $02d$02d',_yoho[0],_yoho[1],_yoho[2],_yoho[4],_yoho[5])
-	// }
-
-	_t += "\_l[%(_width),]"
-	_t += '風向: '
-	if STRLEN(_data[10][_time]) == 0 {
-		_t += 'NoData'
-	}
-	elseif _data[10][_time] == 'NoData' || _data[10][_time] == 'null' {
-		_t += 'NoData'
-	}
-	else {
-		_t += AngleToDirection(_data[10][_time])
-	}
+	WeatherRowItems = WeatherDisplayItems
+	WeatherFmtData = _data
+	_t += WeatherItemsRow(_time, 1)
 
 	_t
 }
@@ -340,7 +573,6 @@ OnWeatherViewCommon
 OnWeatherViewCurrent
 {
 	_data = Result_Mode0
-	_width = TOINT(CurrentBalloon_ValidWidth/2)
 	_t = ''
 
 	_jisa_sec = _data[2] + CurrentUtcOffsetSec
@@ -349,8 +581,21 @@ OnWeatherViewCurrent
 	_time2 = GETSECCOUNT(_time[0], _time[1], _time[2], 0, _time[4], _time[5]-16, _time[6])
 
 	_timetext = GETTIME(_data[3]+_jisa_sec)
-	_time = _timetext[4]
+	//hourly.time(_data[10])からcurrent.time(_data[3])が属する時間枠を探し、
+	//hourly系配列(降水確率等)への添字とする("時"の数値をそのまま使うと
+	//hourly.timeの先頭時刻とズレがある地点・時間帯でNoDataになるため。
+	//current.timeは分単位のこともあり、hourly.timeと完全一致するとは限らないため、
+	//current.time以下で最大のhourly.timeを探す)
+	_time = 0
+	for _hc=0; _hc<6; _hc++ {
+		if TOINT(_data[10][_hc]) <= _data[3] {
+			_time = _hc
+		}
+	}
 	_time3 = _data[3]
+	//past_hours=3指定によりhourly配列は常に過去3時間分を含むため、
+	//_time-3が気圧トレンド算出用の3時間前インデックスとなる
+	WeatherPressureTrendIdx = _time - 3
 
 	if _time2 > _time3 {
 		OnWeatherInfoRequest
@@ -403,75 +648,9 @@ OnWeatherViewCurrent
 	}
 	_t += _timetext + _timeoffset
 	_t += '\n'
-	_t += '\f[align,left]'
-
-	_t += '降水量　　　: '
-	if STRLEN(_data[7]) == 0 {
-		_t += 'NoData'
-	}
-	elseif _data[7] == 'NoData' || _data[7] == 'null' {
-		_t += 'NoData'
-	}
-	else {
-		_t += STRFORM('$4.1f', _data[7]) + 'mm'
-	}
-
-	_t += "\_l[%(_width),]"
-	_t += '気温: '
-	if STRLEN(_data[6]) == 0 {
-		_t += 'NoData'
-	}
-	elseif _data[6] == 'NoData' || _data[6] == 'null' {
-		_t += 'NoData'
-	}
-	else {
-		_t += STRFORM('$5.1f', _data[6]) + '℃'
-	}
-	_t += '\n'
-
-	_t += '降水確率(1h): '
-	if STRLEN(_data[11][_time]) == 0 {
-		_t += 'NoData'
-	}
-	elseif _data[11][_time] == 'NoData' || _data[11][_time] == 'null' {
-		_t += 'NoData'
-	}
-	else {
-		_t += STRFORM('$4.0f', _data[11][_time]) + '％'
-	}
-
-	_t += "\_l[%(_width),]"
-	_t += '風速: '
-	if STRLEN(_data[8]) == 0 {
-		_t += 'NoData'
-	}
-	elseif _data[8] == 'NoData' || _data[8] == 'null' {
-		_t += 'NoData'
-	}
-	else {
-		_t += STRFORM('$5.1f', _data[8]) + 'm/s'
-	}
-	_t += '\n'
-
-	// _t += '予報時刻: '
-	// if STRLEN(_data[10][_time])==0 { _t += 'NoData' }
-	// elseif _data[10][_time] == 'NoData' || _data[10][_time] == 'null' { _t += 'NoData' }
-	// else {
-	// 	_yoho = GETTIME(TOINT(_data[10][_time])+_jisa_sec)
-	// 	_t += STRFORM('$04d$02d$02d $02d$02d',_yoho[0],_yoho[1],_yoho[2],_yoho[4],_yoho[5])
-	// }
-
-	_t += "\_l[%(_width),]"
-	_t += '風向: '
-	if STRLEN(_data[9]) == 0 {
-		_t += 'NoData'
-	}
-	elseif _data[9] == 'NoData' || _data[9] == 'null' {
-		_t += 'NoData'
-	}
-	else {
-		_t += AngleToDirection(_data[9])
-	}
+	WeatherRowItems = WeatherDisplayItems
+	WeatherFmtData = _data
+	_t += WeatherItemsRow(_time, 0)
 
 	_t
 }
@@ -498,6 +677,10 @@ OnWeatherInfoRequest
 		//30秒以上経っている
 		OnWeatherInfoGetExec
 	}
+	elseif WeatherFailCount > 0 {
+		//前回取得が失敗している間の待機
+		OnWeatherInfoRequestFailWait
+	}
 	else {
 		OnWeatherInfoRequest_Wait
 	}
@@ -513,6 +696,34 @@ OnWeatherInfoRequest_Wait
 	'前回の情報取得から時間があまり経過していません。\n/
 	約30秒待機します。'
 	--
+	'\e'
+}
+
+//------------------------------------------------------------------------------
+//取得失敗後、次の自動再試行までの待機表示(設定変更・中止への導線を確保する)
+//------------------------------------------------------------------------------
+OnWeatherInfoRequestFailWait
+{
+	IsWaitingWeatherInfoRequest = 1
+	ScriptHead
+	--
+	'\![timerraise,31000,1,OnWeatherInfoRequest]'
+	--
+	'天気情報の取得に失敗しました。\n/
+	約30秒後に再試行します。\n[200]'
+	--
+	'\![*]\__q[OnMenu]設定画面を開く\__q\n[100]'
+	--
+	'\![*]\__q[OnWeatherInfoRequestAbort]中止して閉じる\__q'
+	--
+	'\e'
+}
+
+OnWeatherInfoRequestAbort
+{
+	IsDisplay = 0
+	'\![timerraise,0,1,OnWeatherInfoRequest]'
+	//情報取得の予約を取り消す
 	'\e'
 }
 
@@ -599,8 +810,14 @@ PastInfo
 	//風速(地表10m)
 	_json += 'wind_direction_10m,'
 	//風向(地表10m)
-	_json += 'precipitation_probability'
+	_json += 'precipitation_probability,'
 	//降水確率
+	_json += 'apparent_temperature,'
+	//体感温度
+	_json += 'relative_humidity_2m,'
+	//湿度(地表2m)
+	_json += 'pressure_msl'
+	//気圧(海面更正)
 
 	_json
 }
@@ -620,8 +837,12 @@ CurrentInfo
 	//時間形式をunixtimeで
 	_json += '&timezone=auto'
 	//タイムゾーンを自動的に検出する
-	_json += '&forecast_days=1'
-	//予報日数を1日で
+	_json += '&past_hours=3'
+	//気圧トレンド算出のため過去3時間分も取得
+	_json += '&forecast_hours=3'
+	//hourlyは現在時刻周辺の数点があれば足りるため、日単位のforecast_daysではなく
+	//時間単位のforecast_hoursで指定する(forecast_daysとpast_hoursの組み合わせでは
+	//forecast_daysの指定が無視され、hourlyが最大16日分になってしまう仕様のため)
 
 	_json += '&current='
 	//現在の天気
@@ -635,13 +856,21 @@ CurrentInfo
 	//降水量
 	_json += 'wind_speed_10m,'
 	//風速(地表10m)
-	_json += 'wind_direction_10m'
+	_json += 'wind_direction_10m,'
 	//風向(地表10m)
+	_json += 'apparent_temperature,'
+	//体感温度
+	_json += 'relative_humidity_2m,'
+	//湿度(地表2m)
+	_json += 'pressure_msl'
+	//気圧(海面更正)
 
 	_json += '&hourly='
 	//時間ごとの天気
-	_json += 'precipitation_probability'
+	_json += 'precipitation_probability,'
 	//降水確率
+	_json += 'pressure_msl'
+	//気圧トレンド算出用
 
 	_json
 }
@@ -689,8 +918,14 @@ FutureInfo
 	//風速(地表10m)
 	_json += 'wind_direction_10m,'
 	//風向(地表10m)
-	_json += 'precipitation_probability'
+	_json += 'precipitation_probability,'
 	//降水確率
+	_json += 'apparent_temperature,'
+	//体感温度
+	_json += 'relative_humidity_2m,'
+	//湿度(地表2m)
+	_json += 'pressure_msl'
+	//気圧(海面更正)
 
 	_json
 }
@@ -723,19 +958,33 @@ OnWeatherInfoGet
 		_data[9] = TOINT(IOBJ.iObj(_objectID, 'current', 'wind_direction_10m'))
 		//9 風向(地表10m)
 		_data[10] = IOBJ.iObj(_objectID, 'hourly', 'time')
+		//past_hours=3, forecast_hours=3指定により過去3時間+未来3時間の計6要素
 		_res = IARRAY
-		for _c=0; _c<24; _c++ {
+		for _c=0; _c<6; _c++ {
 			_res[_c] = IOBJ.iObj(_data[10], _c)
 		}
 		_data[10] = TOSTR(_res)
 		//10 降水量予測のデータの時間
 		_data[11] = IOBJ.iObj(_objectID, 'hourly', 'precipitation_probability')
 		_res = IARRAY
-		for _c=0; _c<24; _c++ {
+		for _c=0; _c<6; _c++ {
 			_res[_c] = IOBJ.iObj(_data[11], _c)
 		}
 		_data[11] = TOSTR(_res)
 		//11 降水量予測(毎時)
+		_data[12] = TOSTR(IOBJ.iObj(_objectID, 'current', 'apparent_temperature'))
+		//12 体感温度
+		_data[13] = TOSTR(IOBJ.iObj(_objectID, 'current', 'relative_humidity_2m'))
+		//13 湿度(地表2m)
+		_data[14] = TOSTR(IOBJ.iObj(_objectID, 'current', 'pressure_msl'))
+		//14 気圧(海面更正)
+		_data[15] = IOBJ.iObj(_objectID, 'hourly', 'pressure_msl')
+		_res = IARRAY
+		for _c=0; _c<6; _c++ {
+			_res[_c] = IOBJ.iObj(_data[15], _c)
+		}
+		_data[15] = TOSTR(_res)
+		//15 気圧トレンド算出用(毎時、過去3時間含む)
 	}
 	else {
 		_data[0] = IOBJ.iObj(_objectID, 'latitude')
@@ -805,6 +1054,27 @@ OnWeatherInfoGet
 		}
 		_data[10] = TOSTR(_res)
 		//10 風向(地表10m)
+		_data[11] = IOBJ.iObj(_objectID, 'hourly', 'apparent_temperature')
+		_res = IARRAY
+		for _c=0; _c<24; _c++ {
+			_res[_c] = IOBJ.iObj(_data[11], _c)
+		}
+		_data[11] = TOSTR(_res)
+		//11 体感温度
+		_data[12] = IOBJ.iObj(_objectID, 'hourly', 'relative_humidity_2m')
+		_res = IARRAY
+		for _c=0; _c<24; _c++ {
+			_res[_c] = IOBJ.iObj(_data[12], _c)
+		}
+		_data[12] = TOSTR(_res)
+		//12 湿度(地表2m)
+		_data[13] = IOBJ.iObj(_objectID, 'hourly', 'pressure_msl')
+		_res = IARRAY
+		for _c=0; _c<24; _c++ {
+			_res[_c] = IOBJ.iObj(_data[13], _c)
+		}
+		_data[13] = TOSTR(_res)
+		//13 気圧(海面更正)
 	}
 
 	LETTONAME('Result_Mode'+TimeMode, _data)
@@ -818,11 +1088,11 @@ OnWeatherInfoGet
 
 OnWeatherInfoGetFailure
 {
-	ScriptHeadSimple
-	--
-	'天気情報の保存に失敗'
-	--
-	'\e'
+	WeatherFailCount++
+
+	if IsDisplay == 1 {
+		OnWeatherView
+	}
 }
 
 

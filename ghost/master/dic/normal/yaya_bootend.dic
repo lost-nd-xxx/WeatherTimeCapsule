@@ -47,6 +47,7 @@ OnGhostLoad
 	//起動ごとに初期化する変数
 	IsDisplay = 1
 	LastTickTime_GetWeatherInfo = 0
+	WeatherFailCount = 0
 
 	//変数が無かったら初期値をセットしておく
 	if ISVAR('LastTime_GetWeatherInfo') == 0 { LastTime_GetWeatherInfo = 0 }
@@ -69,6 +70,7 @@ OnGhostLoad
 	if ISVAR('Result_Mode2') == 0 { Result_Mode2 = IARRAY }
 	if ISVAR('IsInfoTime') == 0 { IsInfoTime = 'current' }
 	if ISVAR('IsWaitingWeatherInfoRequest') == 0 { IsWaitingWeatherInfoRequest = 0 }
+	if ISVAR('WeatherDisplayItems') == 0 { WeatherDisplayItems = ('temperature','precipitation','precipitation_probability','wind_speed','wind_direction') }
 }
 
 //******************************************************************************
@@ -100,6 +102,9 @@ OnGhostUnload
 	'SHIORI3FW.BalloonNameOld'
 	'SHIORI3FW.BalloonName'
 	'SHIORI3FW.BalloonPath'
+	'WeatherRowItems'
+	'WeatherFmtData'
+	'WeatherPressureTrendIdx'
 }
 
 //******************************************************************************

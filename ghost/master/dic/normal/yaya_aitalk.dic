@@ -46,7 +46,7 @@ OnKeyPress
 			'\![reload,shiori](RELOAD SHIORI)\e'
 		}
 		when 'm' {
-			OnMenu
+			OnMenu('weather')
 		}
 	}
 }
